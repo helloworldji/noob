@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Noob Searcher</title>
+    
+    <link rel="preconnect" href="https://userdata-api-2ur7zchd5q-ew.a.run.app">
+    <link rel="preconnect" href="https://api.codetabs.com">
+    <link rel="preconnect" href="https://api.allorigins.win">
+    <link rel="preconnect" href="https://corsproxy.io">
+    <link rel="dns-prefetch" href="https://thingproxy.freeboard.io">
+
+    <style>
+        :root {
+            --bg: #000000;
+            --card: #111111;
+            --border: #333333;
+            --text: #ffffff;
+            --text-sec: #888888;
+            --accent: #ffffff;
+            --accent-inv: #000000;
+            --error: #ff4444;
+            --success: #00ff88;
+            --warning: #ffaa00;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; cursor: none; }
+        
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; 
+            min-height: 100vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            position: relative;
+            padding-top: max(5vh, env(safe-area-inset-top));
+            padding-bottom: max(80px, env(safe-area-inset-bottom));
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        /* --- MAX PERFORMANCE BACKGROUNDS --- */
+        body::before {
+            content: '';
+            position: fixed;
+            width: 150vw;
+            height: 150vw;
+            background: radial-gradient(circle, rgba(60,60,60,0.15) 0%, rgba(0,0,0,0) 60%);
+            top: -25vw;
+            left: -25vw;
+            animation: rotate 40s linear infinite;
+            will-change: transform;
+            z-index: -2;
+            pointer-events: none;
+            transform: translate3d(0,0,0);
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            width: 120vw;
+            height: 120vw;
+            background: radial-gradient(circle, rgba(40,40,50,0.1) 0%, rgba(0,0,0,0) 50%);
+            bottom: -10vw;
+            right: -10vw;
+            animation: rotateReverse 30s linear infinite;
+            will-change: transform;
+            z-index: -1;
+            pointer-events: none;
+            transform: translate3d(0,0,0);
+        }
+
+        @keyframes rotate { from { transform: rotate(0deg) translate3d(0,0,0); } to { transform: rotate(360deg) translate3d(0,0,0); } }
+        @keyframes rotateReverse { from { transform: rotate(360deg) translate3d(0,0,0); } to { transform: rotate(0deg) translate3d(0,0,0); } }
+
+        /* --- MATRIX RAIN CANVAS --- */
+        #matrixCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -3;
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        /* --- CRT SCANLINE OVERLAY --- */
+        body::after {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 9998;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1400px;
+            padding: 25px;
+            text-align: center;
+            z-index: 10;
+            margin: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: opacity 0.3s ease;
+        }
+
+        body.keyboard-open .credit,
+        body.keyboard-open .cute-robot,
+        body.keyboard-open .drone-unit,
+        body.keyboard-open .mini-terminal {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* --- OPTIMIZED CURSOR RETICLE --- */
+        .cursor-reticle, .cursor-dot {
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 10001;
+            will-change: transform; /* Hint to browser for optimization */
+        }
+
+        .cursor-reticle {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), height 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s;
+            mix-blend-mode: difference;
+            transform: translate3d(-50%, -50%, 0); /* Initial state */
+        }
+        
+        .cursor-dot {
+            width: 4px;
+            height: 4px;
+            background: #fff;
+            border-radius: 50%;
+            z-index: 10002;
+            transform: translate3d(-50%, -50%, 0);
+        }
+
+        .cursor-reticle.active {
+            width: 40px;
+            height: 40px;
+            border-color: #00ff88;
+            border-style: dashed;
+            animation: spinReticle 4s linear infinite;
+        }
+        
+        .cursor-reticle.clicking {
+            transform: translate3d(-50%, -50%, 0) scale(0.5) !important; /* Override JS transform temporarily */
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        @keyframes spinReticle { from { transform: translate3d(-50%, -50%, 0) rotate(0deg); } to { transform: translate3d(-50%, -50%, 0) rotate(360deg); } }
+
+        /* --- HOME BUTTON --- */
+        .home-btn {
+            position: fixed; 
+            top: max(25px, env(safe-area-inset-top)); 
+            right: max(25px, env(safe-area-inset-right)); 
+            width: 50px; 
+            height: 50px;
+            background: rgba(20, 20, 20, 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; cursor: none;
+            z-index: 10000; transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            opacity: 0; pointer-events: none; transform: translateY(-20px); box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .home-btn.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        .home-btn:hover { background: rgba(255, 255, 255, 0.15); transform: scale(1.1); box-shadow: 0 0 20px rgba(255, 255, 255, 0.2); }
+        .home-btn:active { transform: scale(0.95); }
+        .home-btn svg { width: 22px; height: 22px; fill: #fff; transition: fill 0.3s; }
+
+        /* --- GLITCH TITLE --- */
+        .brand-title {
+            font-size: 2.5rem; font-weight: 800; letter-spacing: -1.5px; margin-bottom: 10px; color: #fff;
+            position: relative; animation: fadeInDown 0.8s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform, opacity;
+        }
+        .brand-title:hover { animation: glitch-skew 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both infinite; color: #fff; }
+        .brand-title:hover::before, .brand-title:hover::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); }
+        .brand-title:hover::before { left: 2px; text-shadow: -1px 0 #ff00c1; clip: rect(44px, 450px, 56px, 0); animation: glitch-anim 2s infinite linear alternate-reverse; }
+        .brand-title:hover::after { left: -2px; text-shadow: -1px 0 #00fff9; clip: rect(44px, 450px, 56px, 0); animation: glitch-anim2 2s infinite linear alternate-reverse; }
+        @keyframes glitch-anim { 0% { clip: rect(30px, 9999px, 10px, 0); } 20% { clip: rect(50px, 9999px, 80px, 0); } 40% { clip: rect(10px, 9999px, 90px, 0); } 60% { clip: rect(80px, 9999px, 20px, 0); } 80% { clip: rect(40px, 9999px, 60px, 0); } 100% { clip: rect(60px, 9999px, 30px, 0); } }
+        @keyframes glitch-anim2 { 0% { clip: rect(60px, 9999px, 30px, 0); } 20% { clip: rect(10px, 9999px, 40px, 0); } 40% { clip: rect(90px, 9999px, 10px, 0); } 60% { clip: rect(20px, 9999px, 80px, 0); } 80% { clip: rect(50px, 9999px, 30px, 0); } 100% { clip: rect(30px, 9999px, 90px, 0); } }
+        @keyframes glitch-skew { 0% { transform: skew(0deg); } 20% { transform: skew(-2deg); } 40% { transform: skew(2deg); } 60% { transform: skew(-1deg); } 80% { transform: skew(1deg); } 100% { transform: skew(0deg); } }
+
+        .brand-subtitle { color: var(--text-sec); font-size: 1rem; margin-bottom: 50px; font-weight: 300; animation: fadeInDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.1s backwards; will-change: transform, opacity; }
+
+        .hero-btn {
+            background: var(--accent); color: var(--accent-inv); border: none; padding: 18px 50px; font-size: 1.1rem;
+            font-weight: 700; border-radius: 100px; cursor: none; transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+            animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s backwards; box-shadow: 0 0 25px rgba(255,255,255,0.15);
+            -webkit-appearance: none; will-change: transform; position: relative; overflow: hidden; 
+        }
+        .hero-btn:active { transform: scale(0.92); }
+        .hero-btn:hover { box-shadow: 0 0 40px rgba(255,255,255,0.3); }
+
+        .ripple {
+            position: absolute; background: rgba(255, 255, 255, 0.4); border-radius: 50%; transform: scale(0);
+            animation: rippleAnim 0.6s linear; pointer-events: none;
+        }
+        @keyframes rippleAnim { to { transform: scale(4); opacity: 0; } }
+
+        .search-interface {
+            display: none; background: rgba(20, 20, 20, 0.6); backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%); border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); padding: 35px 25px; border-radius: 30px;
+            animation: scaleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1); margin-bottom: 30px; width: 100%; max-width: 420px;
+            transition: max-width 0.6s cubic-bezier(0.16, 1, 0.3, 1), padding 0.4s ease, background 0.4s ease;
+            will-change: max-width, transform, opacity;
+        }
+        .search-interface.has-results { max-width: 1400px; background: transparent; border: none; box-shadow: none; backdrop-filter: none; padding: 0; }
+        
+        .search-controls {
+            max-width: 420px; margin: 0 auto 30px auto; background: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.08); padding: 25px; border-radius: 30px;
+            transition: transform 0.4s ease; will-change: transform;
+        }
+
+        .input-group { position: relative; margin-bottom: 25px; overflow: hidden; border-radius: 18px; }
+        .input-group::after {
+            content: ''; position: absolute; bottom: 0; left: -50%; width: 30%; height: 2px;
+            background: linear-gradient(90deg, transparent, #fff, transparent); animation: scan 1.5s ease-in-out infinite;
+            opacity: 0.8; pointer-events: none;
+        }
+        @keyframes scan { 0% { left: -30%; } 50% { left: 130%; } 100% { left: -30%; } }
+
+        input {
+            width: 100%; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); padding: 18px 20px;
+            border-radius: 18px; color: white; font-size: 1.2rem; outline: none; text-align: center;
+            transition: border-color 0.3s, box-shadow 0.3s, background 0.3s; letter-spacing: 1px; -webkit-appearance: none;
+            position: relative; z-index: 2; cursor: none;
+        }
+        input:focus { background: rgba(0, 0, 0, 0.6); border-color: var(--accent); box-shadow: 0 0 20px rgba(255,255,255,0.08); }
+
+        .action-btn {
+            width: 100%; background: var(--accent); color: var(--accent-inv); border: none; padding: 18px; border-radius: 18px;
+            font-weight: 700; font-size: 1rem; cursor: none; transition: opacity 0.2s, transform 0.1s;
+            -webkit-appearance: none; position: relative; overflow: hidden;
+            animation: pulseBtn 3s infinite;
+        }
+        .action-btn:active { transform: scale(0.98); } .action-btn:disabled { opacity: 0.6; cursor: wait; animation: none; }
+
+        @keyframes pulseBtn {
+            0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.2); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+        }
+
+        .results-wrapper {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; width: 100%; margin-top: 10px; justify-items: center;
+        }
+
+        .result-card {
+            width: 100%; max-width: 450px; background: rgba(20, 20, 20, 0.5); backdrop-filter: blur(15px) saturate(180%);
+            -webkit-backdrop-filter: blur(15px) saturate(180%); border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37); border-radius: 20px; padding: 25px; text-align: left;
+            opacity: 0; animation: glitchFadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            transition: transform 0.3s ease, border-color 0.3s ease, background 0.3s ease; will-change: transform, opacity;
+        }
+        @keyframes glitchFadeIn { 0% { opacity: 0; transform: translateY(20px) skewX(5deg); } 50% { opacity: 0.5; transform: translateY(-5px) skewX(-2deg); } 100% { opacity: 1; transform: translateY(0) skewX(0); } }
+        .result-card:hover { transform: translateY(-5px); background: rgba(30, 30, 30, 0.6); border-color: rgba(255, 255, 255, 0.15); }
+
+        .card-header {
+            font-size: 0.9rem; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+            margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-align: center;
+        }
+        .data-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 15px; font-size: 0.95rem; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .data-row:last-child { border-bottom: none; margin-bottom: 0; }
+        .label { color: var(--text-sec); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .value { font-weight: 500; text-align: right; max-width: 60%; word-break: break-word; color: #fff; line-height: 1.4; }
+        .value.decrypting { font-family: 'Courier New', monospace; color: var(--success); }
+
+        .error-msg { color: var(--error); margin-top: 20px; font-size: 0.9rem; font-weight: 500; min-height: 20px; line-height: 1.5; text-align: center; }
+        
+        .credit {
+            margin-top: 30px; font-size: 0.8rem; color: var(--text-sec); opacity: 0.8; letter-spacing: 3px;
+            text-transform: uppercase; font-weight: 700; animation: fadeInUp 1s ease 1s backwards; padding-bottom: 20px; transition: opacity 0.3s;
+        }
+
+        /* Owner Link Style - Enhanced for Clickability */
+        .owner-link {
+            color: var(--accent); /* Distinct white */
+            text-decoration: none;
+            position: relative;
+            z-index: 10005;
+            transition: all 0.3s ease;
+            cursor: none; /* Custom cursor */
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: inline-block; /* Better hit area */
+        }
+        .owner-link:hover {
+            background: var(--accent);
+            color: var(--accent-inv);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.4);
+            transform: translateY(-2px);
+            border-color: var(--accent);
+        }
+        .owner-link:active { transform: translateY(0) scale(0.95); }
+
+        /* --- DRONE UNIT --- */
+        .drone-unit {
+            position: fixed; 
+            top: max(25px, env(safe-area-inset-top)); 
+            left: max(25px, env(safe-area-inset-left)); 
+            width: 60px; height: 60px; z-index: 9999;
+            pointer-events: auto; animation: hoverDrone 3s ease-in-out infinite; transition: transform 0.3s; cursor: none;
+        }
+        @keyframes hoverDrone { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .drone-body {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 40px; height: 40px;
+            background: #111; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+            display: flex; justify-content: center; align-items: center;
+        }
+        .drone-unit::before, .drone-unit::after {
+            content: ''; position: absolute; width: 50px; height: 4px; background: rgba(255,255,255,0.5); border-radius: 2px;
+            animation: spinRotor 0.1s linear infinite;
+        }
+        .drone-unit::before { top: 5px; left: 5px; transform: rotate(45deg); }
+        .drone-unit::after { top: 5px; right: 5px; transform: rotate(-45deg); }
+        @keyframes spinRotor { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+        .drone-lens { width: 16px; height: 16px; background: #000; border: 2px solid #fff; border-radius: 50%; position: relative; overflow: hidden; }
+        .drone-pupil {
+            width: 6px; height: 6px; background: #00ff88; border-radius: 50%; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); box-shadow: 0 0 5px #00ff88; transition: background 0.3s, box-shadow 0.3s;
+        }
+        .drone-unit.scanning .drone-pupil { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+        .drone-unit.recording .drone-pupil { background: #ff4444; box-shadow: 0 0 8px #ff4444; animation: blinkRec 1s infinite; }
+        @keyframes blinkRec { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* --- CUTE ROBOT --- */
+        .cute-robot {
+            position: fixed; bottom: -5px; right: 20px; width: 70px; height: 60px; z-index: 9999;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s; cursor: none; pointer-events: auto;
+        }
+        .cute-robot:hover { transform: translateY(-15px); }
+        .cute-robot.happy { animation: happyJump 0.5s ease; } .cute-robot.sad { animation: sadShake 0.5s ease; }
+        @keyframes happyJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-30px) scale(1.1); } }
+        @keyframes sadShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        .speech-bubble {
+            position: absolute; bottom: 75px; right: 0; background: #fff; color: #000; padding: 8px 12px;
+            border-radius: 12px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; opacity: 0; pointer-events: none;
+            transition: opacity 0.3s, transform 0.3s; transform: translateY(10px); box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .speech-bubble::after { content: ''; position: absolute; bottom: -5px; right: 20px; width: 10px; height: 10px; background: #fff; transform: rotate(45deg); }
+        .cute-robot:hover .speech-bubble, .cute-robot.speaking .speech-bubble { opacity: 1; transform: translateY(0); }
+        .robot-head {
+            width: 100%; height: 100%; background: #fff; border: 3px solid #000; border-radius: 16px 16px 0 0;
+            position: relative; display: flex; justify-content: center; align-items: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .robot-head::before { content: ''; position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 2px; height: 12px; background: #000; }
+        .robot-head::after { content: ''; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); width: 8px; height: 8px; background: #fff; border: 2px solid #000; border-radius: 50%; }
+        .robot-face {
+            width: 50px; height: 30px; background: #000; border-radius: 8px; display: flex; justify-content: space-evenly;
+            align-items: center; padding: 0 4px; position: relative; top: 2px; overflow: hidden; 
+        }
+        .eye-container { width: 10px; height: 10px; position: relative; will-change: transform; }
+        .eye { width: 100%; height: 100%; background: #fff; border-radius: 50%; animation: blink 3s infinite; transform-origin: center; }
+        .cute-robot.sleeping .eye { height: 2px; width: 100%; border-radius: 0; background: #fff; animation: none; top: 4px; position: relative; }
+        .cute-robot.sleeping .speech-bubble { opacity: 1; transform: translateY(0); } 
+        @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+        .cute-robot.thinking .eye { animation: scanEyes 0.5s infinite linear; background: #00ff88; border-radius: 2px; }
+        @keyframes scanEyes { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+        .cute-robot.banned .eye { background: transparent; border-radius: 0; animation: none; transform: none !important; }
+        .cute-robot.banned .eye::before, .cute-robot.banned .eye::after {
+            content: ''; position: absolute; top: 50%; left: 50%; width: 100%; height: 2px; background: #ff4444;
+            transform: translate(-50%, -50%) rotate(45deg);
+        }
+        .cute-robot.banned .eye::after { transform: translate(-50%, -50%) rotate(-45deg); }
+        .cute-robot.success .eye { animation: happyEye 0.6s infinite alternate; background: #00ff88; height: 5px; width: 12px; border-radius: 5px; }
+        @keyframes happyEye { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+
+        /* --- MINI TERMINAL --- */
+        .mini-terminal {
+            position: fixed; bottom: 20px; left: 20px; width: 180px; height: 90px;
+            background: rgba(0, 0, 0, 0.8); border-left: 2px solid #333; padding: 10px;
+            font-family: 'Courier New', monospace; font-size: 10px; color: #444; overflow: hidden;
+            z-index: 9000; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end;
+            mask-image: linear-gradient(to bottom, transparent, black 20%); -webkit-mask-image: linear-gradient(to bottom, transparent, black 20%);
+            transition: opacity 0.3s;
+        }
+        .terminal-line { white-space: nowrap; margin-bottom: 4px; opacity: 0; animation: typeIn 0.3s forwards; }
+        .terminal-line.active { color: #00ff88; text-shadow: 0 0 5px rgba(0, 255, 136, 0.5); }
+        @keyframes typeIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+        .typing::after { content: '|'; animation: blinkCursor 0.8s infinite; }
+        @keyframes blinkCursor { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        @media (max-width: 768px) {
+            .container { padding: 15px; width: 95%; }
+            .brand-title { font-size: 1.8rem; }
+            .brand-subtitle { font-size: 0.85rem; margin-bottom: 30px; }
+            .hero-btn { width: 100%; padding: 16px; font-size: 1rem; }
+            .search-interface { width: 100%; max-width: 100%; }
+            .search-controls { width: 100%; }
+            input { font-size: 16px; padding: 15px; }
+            .action-btn { padding: 16px; }
+            .results-wrapper { display: flex; flex-direction: column; align-items: center; }
+            .result-card { width: 100%; min-width: 100%; max-width: 100%; }
+            .cute-robot { transform: scale(0.8); right: 15px; bottom: 10px; transform-origin: bottom right; }
+            
+            /* Revised Mobile Layout */
+            /* Move terminal to bottom-left to avoid drone overlap */
+            .mini-terminal { 
+                display: flex; 
+                bottom: 10px; 
+                left: 10px; 
+                top: auto; 
+                width: 140px; 
+                height: 60px; 
+                font-size: 8px; 
+                background: rgba(0, 0, 0, 0.5); 
+                border-left: 1px solid #333; 
+                pointer-events: none; 
+            }
+            
+            /* Revised Mobile Layout */
+            /* Home Button Top Right */
+            .home-btn {
+                width: 40px; 
+                height: 40px;
+                top: max(15px, env(safe-area-inset-top)); 
+                right: max(15px, env(safe-area-inset-right));
+            }
+            .home-btn svg { width: 18px; height: 18px; }
+
+            /* Drone Top Left */
+            .drone-unit { 
+                top: max(15px, env(safe-area-inset-top)); 
+                left: max(15px, env(safe-area-inset-left)); 
+                right: auto; 
+                transform: scale(0.65); 
+                transform-origin: top left; 
+            }
+            
+            .cursor-reticle, .cursor-dot { display: none !important; } 
+            * { cursor: auto !important; }
+        }
+
+        @keyframes fadeInDown { from { opacity: 0; transform: translate3d(0, -20px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translate3d(0, 20px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+        @keyframes scaleIn { from { opacity: 0; transform: scale(0.95) translate3d(0,0,0); filter: blur(5px); } to { opacity: 1; transform: scale(1) translate3d(0,0,0); filter: blur(0); } }
+    </style>
+</head>
+<body>
+
+    <!-- CUSTOM CURSOR -->
+    <div class="cursor-reticle"></div>
+    <div class="cursor-dot"></div>
+
+    <!-- MATRIX RAIN CANVAS -->
+    <canvas id="matrixCanvas"></canvas>
+
+    <!-- HOME BUTTON -->
+    <div class="home-btn" id="homeBtn" onclick="goHome()">
+        <svg viewBox="0 0 24 24">
+            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+        </svg>
+    </div>
+
+    <!-- DRONE UNIT -->
+    <div class="drone-unit" id="drone">
+        <div class="drone-body">
+            <div class="drone-lens"><div class="drone-pupil"></div></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div id="welcomeScreen">
+            <div class="brand-title" data-text="Noob Searcher">Noob Searcher</div>
+            <div class="brand-subtitle">The Ultimate Noob Tool</div>
+            <button class="hero-btn" onclick="openSearch()">Start Search</button>
+        </div>
+
+        <div class="search-interface" id="searchScreen">
+            <div class="search-controls">
+                <div class="input-group">
+                    <input type="text" id="phoneInput" placeholder="Enter Mobile Number" maxlength="10" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" onkeypress="handleEnter(event)" autocomplete="off" autocorrect="off">
+                </div>
+                
+                <button class="action-btn" onclick="fetchInfo()" id="searchBtn">Get Information</button>
+                <div class="error-msg typing" id="statusMsg"></div>
+            </div>
+
+            <div class="results-wrapper" id="resultsContainer"></div>
+        </div>
+
+        <div class="credit">Owner <a href="https://www.instagram.com/aadi.nq" target="_blank" class="owner-link">Aadi</a></div>
+    </div>
+
+    <!-- MINI TERMINAL -->
+    <div class="mini-terminal" id="sysTerminal"></div>
+
+    <!-- CUTE ROBOT HTML -->
+    <div class="cute-robot" id="robot" onclick="robotInteract()">
+        <div class="speech-bubble" id="robotSpeech">I see you...</div>
+        <div class="robot-head">
+            <div class="robot-face" id="robotFace">
+                <div class="eye-container"><div class="eye"></div></div>
+                <div class="eye-container"><div class="eye"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "https://userdata-api-2ur7zchd5q-ew.a.run.app/aadi/";
+        
+        let banTimerInterval = null;
+        let visitedNumbers = new Set();
+        const MAX_CHAIN_DEPTH = 5;
+        let isInputFocused = false;
+
+        // --- MATRIX RAIN EFFECT (Optimized Loop) ---
+        const canvas = document.getElementById('matrixCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const alphabet = "0101010101ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = [];
+        for(let x = 0; x < columns; x++) drops[x] = 1;
+
+        let lastMatrixTime = 0;
+        function drawMatrix(timestamp) {
+            if (timestamp - lastMatrixTime > 35) {
+                lastMatrixTime = timestamp;
+                ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#0F0";
+                ctx.font = fontSize + "px monospace";
+                for(let i = 0; i < drops.length; i++) {
+                    const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+                    ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                    if(drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                    drops[i]++;
+                }
+            }
+            requestAnimationFrame(drawMatrix);
+        }
+        requestAnimationFrame(drawMatrix);
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // --- CURSOR LOGIC (Optimized with RAF) ---
+        const reticle = document.querySelector('.cursor-reticle');
+        const dot = document.querySelector('.cursor-dot');
+        let cursorX = window.innerWidth / 2, cursorY = window.innerHeight / 2;
+        
+        // Listen for mouse position
+        document.addEventListener('mousemove', (e) => {
+            cursorX = e.clientX;
+            cursorY = e.clientY;
+        });
+
+        // Use requestAnimationFrame for smooth cursor updating without layout thrashing
+        function updateCursor() {
+            // Using translate3d forces GPU acceleration
+            if (window.innerWidth > 768) { // Only animate cursor on desktop
+                reticle.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0) translate(-50%, -50%)`;
+                dot.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0) translate(-50%, -50%)`;
+            }
+            requestAnimationFrame(updateCursor);
+        }
+        updateCursor();
+
+        document.addEventListener('mousedown', () => reticle.classList.add('clicking'));
+        document.addEventListener('mouseup', () => reticle.classList.remove('clicking'));
+
+        document.querySelectorAll('button, input, .home-btn, .cute-robot, .owner-link').forEach(target => {
+            target.addEventListener('mouseenter', () => reticle.classList.add('active'));
+            target.addEventListener('mouseleave', () => reticle.classList.remove('active'));
+        });
+
+        // --- HAPTIC FEEDBACK ---
+        function triggerHaptic() { if (navigator.vibrate) navigator.vibrate(15); }
+
+        // --- UI EFFECTS ---
+        function createRipple(event) {
+            triggerHaptic();
+            const button = event.currentTarget;
+            const circle = document.createElement("span");
+            const diameter = Math.max(button.clientWidth, button.clientHeight);
+            const radius = diameter / 2;
+            circle.style.width = circle.style.height = `${diameter}px`;
+            circle.style.left = `${event.clientX - button.getBoundingClientRect().left - radius}px`;
+            circle.style.top = `${event.clientY - button.getBoundingClientRect().top - radius}px`;
+            circle.classList.add("ripple");
+            const ripple = button.getElementsByClassName("ripple")[0];
+            if (ripple) { ripple.remove(); }
+            button.appendChild(circle);
+        }
+        document.querySelectorAll('.hero-btn, .action-btn').forEach(btn => btn.addEventListener('click', createRipple));
+
+        function setStatus(text, isTyping = true) {
+            const el = document.getElementById('statusMsg');
+            el.textContent = "";
+            el.className = isTyping ? "error-msg typing" : "error-msg";
+            if (!isTyping) { el.textContent = text; return; }
+            let i = 0;
+            const speed = 30; 
+            function type() { if (i < text.length) { el.textContent += text.charAt(i); i++; setTimeout(type, speed); } }
+            type();
+        }
+
+        // --- DECRYPT EFFECT ---
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&";
+        function scrambleText(element, text) {
+            let iterations = 0;
+            const interval = setInterval(() => {
+                element.innerText = text.split("").map((letter, index) => {
+                    if(index < iterations) return text[index];
+                    return chars[Math.floor(Math.random() * chars.length)];
+                }).join("");
+                if(iterations >= text.length) clearInterval(interval);
+                iterations += 1 / 3;
+            }, 30);
+        }
+
+        // --- TERMINAL LOGIC ---
+        const termLogs = ["System initialized.", "Proxy: DIRECT", "Firewall: BYPASSED", "Scanning ports...", "Node 192.x connected", "Decrypting key...", "Listening...", "Packets received: 4KB", "Optimization: 98%", "Cache cleared.", "Target acquired.", "Waiting for input..."];
+        function runTerminal() {
+            const term = document.getElementById('sysTerminal');
+            const line = document.createElement('div');
+            line.className = 'terminal-line active';
+            line.textContent = '> ' + termLogs[Math.floor(Math.random() * termLogs.length)];
+            Array.from(term.children).forEach(child => { child.classList.remove('active'); child.style.opacity = parseFloat(child.style.opacity || 1) - 0.3; });
+            term.appendChild(line);
+            if(term.children.length > 5) term.removeChild(term.firstChild);
+        }
+        setInterval(runTerminal, 1500); 
+
+        // --- ROBOT & DRONE ANIMATION LOOP ---
+        const phrases = ["I see you...", "Don't be a noob.", "Searching...", "Got data?", "Beep Boop.", "I'm watching...", "Click me!"];
+        let currentEyeX = 0, currentEyeY = 0;
+        let idleTimer;
+        let isSleeping = false;
+
+        function setRobotState(state) {
+            const robot = document.getElementById('robot');
+            const speech = document.getElementById('robotSpeech');
+            const drone = document.getElementById('drone');
+            robot.classList.remove('thinking', 'happy', 'sad', 'banned', 'success', 'sleeping');
+            drone.classList.remove('recording', 'scanning'); 
+            isSleeping = false;
+            
+            if (state === 'thinking') {
+                robot.classList.add('thinking');
+                speech.textContent = "Processing...";
+                robot.classList.add('speaking');
+                drone.classList.add('scanning'); // Drone scans yellow
+            } else if (state === 'success') {
+                robot.classList.add('success', 'happy'); 
+                speech.textContent = "Target Acquired!";
+                robot.classList.add('speaking');
+                if(navigator.vibrate) navigator.vibrate([50, 50, 50]); 
+            } else if (state === 'banned') {
+                robot.classList.add('banned', 'sad'); 
+                speech.textContent = "ACCESS DENIED";
+                robot.classList.add('speaking');
+                drone.classList.add('recording'); // Drone red
+                if(navigator.vibrate) navigator.vibrate(500); 
+            } else if (state === 'sad') {
+                robot.classList.add('sad');
+                speech.textContent = "No Data...";
+                robot.classList.add('speaking');
+            } else if (state === 'sleeping') {
+                robot.classList.add('sleeping');
+                speech.textContent = "Zzz...";
+                isSleeping = true;
+            } else {
+                robot.classList.remove('speaking');
+            }
+        }
+
+        function robotInteract() {
+            triggerHaptic();
+            setRobotState('success');
+            setTimeout(() => setRobotState('normal'), 2000);
+        }
+
+        function resetIdleTimer() {
+            if(isSleeping) setRobotState('normal');
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => setRobotState('sleeping'), 5000); 
+        }
+
+        const inputField = document.getElementById('phoneInput');
+        
+        inputField.addEventListener('focus', () => { 
+            isInputFocused = true; 
+            resetIdleTimer();
+            document.body.classList.add('keyboard-open');
+        });
+        
+        inputField.addEventListener('blur', () => { 
+            isInputFocused = false; 
+            document.body.classList.remove('keyboard-open');
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            // Update tracking variables, logic handled in loop
+            resetIdleTimer();
+        });
+        
+        document.addEventListener('touchmove', (e) => {
+            if(e.touches.length > 0) {
+                cursorX = e.touches[0].clientX;
+                cursorY = e.touches[0].clientY;
+                resetIdleTimer();
+            }
+        });
+
+        // Centralized Animation Loop for Robot & Drone
+        function animateCompanions() {
+            const face = document.getElementById('robotFace');
+            const eyes = document.querySelectorAll('.eye-container');
+            const dronePupil = document.querySelector('.drone-pupil');
+            const droneBody = document.querySelector('.drone-body');
+
+            if (face && !isSleeping) {
+                const robot = document.getElementById('robot');
+                if (!robot.classList.contains('banned') && !robot.classList.contains('thinking')) {
+                    const rekt = face.getBoundingClientRect();
+                    const faceX = rekt.left + rekt.width / 2;
+                    const faceY = rekt.top + rekt.height / 2;
+
+                    let targetX, targetY;
+
+                    if (isInputFocused) {
+                        const inputRect = inputField.getBoundingClientRect();
+                        targetX = inputRect.left + inputRect.width / 2;
+                        targetY = inputRect.top + inputRect.height / 2;
+                    } else {
+                        targetX = cursorX;
+                        targetY = cursorY;
+                    }
+
+                    const angle = Math.atan2(targetY - faceY, targetX - faceX);
+                    const distance = Math.min(3, Math.hypot(targetX - faceX, targetY - faceY) / 20); 
+
+                    const targetEyeX = Math.cos(angle) * distance;
+                    const targetEyeY = Math.sin(angle) * distance;
+
+                    currentEyeX += (targetEyeX - currentEyeX) * 0.1;
+                    currentEyeY += (targetEyeY - currentEyeY) * 0.1;
+
+                    eyes.forEach(eye => {
+                        eye.style.transform = `translate(${currentEyeX}px, ${currentEyeY}px)`;
+                    });
+                }
+            }
+
+            if (droneBody && dronePupil) {
+                const rekt = droneBody.getBoundingClientRect();
+                const droneX = rekt.left + rekt.width / 2;
+                const droneY = rekt.top + rekt.height / 2;
+                
+                const angle = Math.atan2(cursorY - droneY, cursorX - droneX);
+                const dist = Math.min(2, Math.hypot(cursorX - droneX, cursorY - droneY) / 30); 
+                
+                const camX = Math.cos(angle) * dist;
+                const camY = Math.sin(angle) * dist;
+                
+                dronePupil.style.transform = `translate(calc(-50% + ${camX}px), calc(-50% + ${camY}px))`;
+            }
+
+            requestAnimationFrame(animateCompanions);
+        }
+        animateCompanions(); 
+        resetIdleTimer();
+
+        // --- SEARCH LOGIC ---
+
+        function openSearch() {
+            triggerHaptic();
+            const welcome = document.getElementById('welcomeScreen');
+            const search = document.getElementById('searchScreen');
+            const homeBtn = document.getElementById('homeBtn');
+            
+            setRobotState('success');
+            const speech = document.getElementById('robotSpeech');
+            if(speech) speech.textContent = "Let's dig!";
+            setTimeout(() => setRobotState('normal'), 1500);
+
+            welcome.style.opacity = '0';
+            welcome.style.transform = 'translate3d(0, -20px, 0)';
+            welcome.style.transition = 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+            homeBtn.classList.add('visible');
+
+            setTimeout(() => {
+                welcome.style.display = 'none';
+                search.style.display = 'block';
+            }, 300);
+        }
+
+        function goHome() {
+            triggerHaptic();
+            const welcome = document.getElementById('welcomeScreen');
+            const search = document.getElementById('searchScreen');
+            const homeBtn = document.getElementById('homeBtn');
+
+            search.style.opacity = '0';
+            search.style.transform = 'translate3d(0, 20px, 0)';
+            homeBtn.classList.remove('visible');
+
+            setTimeout(() => {
+                search.style.display = 'none';
+                welcome.style.display = 'block';
+                void welcome.offsetWidth;
+                welcome.style.opacity = '1';
+                welcome.style.transform = 'translate3d(0, 0, 0)';
+                
+                setRobotState('normal');
+                const speech = document.getElementById('robotSpeech');
+                if(speech) speech.textContent = "Welcome back!";
+                document.getElementById('phoneInput').value = '';
+                document.getElementById('resultsContainer').innerHTML = '';
+                document.getElementById('searchScreen').classList.remove('has-results');
+                document.getElementById('statusMsg').textContent = '';
+                search.style.opacity = '';
+                search.style.transform = '';
+            }, 300);
+        }
+
+        function handleEnter(e) { if(e.key === 'Enter') fetchInfo(); }
+
+        function startBanCountdown(endTime, showClown = false) {
+            if(navigator.vibrate) navigator.vibrate(500); 
+            const status = document.getElementById('statusMsg');
+            const btn = document.getElementById('searchBtn');
+            const input = document.getElementById('phoneInput');
+            btn.disabled = true; input.disabled = true;
+            if (banTimerInterval) clearInterval(banTimerInterval);
+            const getMessage = (remaining) => {
+                let msg = `🚫 You are banned! Wait ${remaining}s`;
+                if (showClown) return `BKL meri info nikal rha hai 🤡<br>${msg}`;
+                return msg;
+            };
+            const initialRemaining = Math.ceil((endTime - Date.now()) / 1000);
+            status.innerHTML = getMessage(initialRemaining);
+            status.className = "error-msg"; 
+            banTimerInterval = setInterval(() => {
+                const remaining = Math.ceil((endTime - Date.now()) / 1000);
+                if (remaining <= 0) {
+                    clearInterval(banTimerInterval); status.innerHTML = ""; btn.disabled = false; input.disabled = false;
+                    localStorage.removeItem('ns_ban_timer'); setRobotState('normal');
+                } else { status.innerHTML = getMessage(remaining); }
+            }, 1000);
+        }
+
+        function createResultCard(info, title, index) {
+            let addr = info.Address || 'N/A';
+            addr = addr.replace(/!!/g, ', ').replace(/!/g, ', ');
+            const delay = index * 0.15;
+            const style = `animation-delay: ${delay}s`;
+
+            let altDisplay = info.Alternative_No || 'N/A';
+            if(altDisplay !== 'N/A') {
+                let clean = altDisplay.replace(/\D/g, '');
+                if(clean.startsWith('91') && clean.length > 10) clean = clean.substring(2);
+                altDisplay = clean;
+            }
+
+            const cardId = `card-${Math.random().toString(36).substr(2, 9)}`;
+            
+            setTimeout(() => {
+                const card = document.getElementById(cardId);
+                if(card) {
+                    card.querySelectorAll('.value').forEach(el => {
+                        const originalText = el.getAttribute('data-val');
+                        el.classList.add('decrypting');
+                        scrambleText(el, originalText);
+                    });
+                }
+            }, delay * 1000 + 100);
+
+            return `
+                <div class="result-card" id="${cardId}" style="${style}">
+                    <div class="card-header">${title}</div>
+                    <div class="data-row"><span class="label">Name</span><span class="value" data-val="${info.Name || 'N/A'}"></span></div>
+                    <div class="data-row"><span class="label">Guardian Name</span><span class="value" data-val="${info.C_O || 'N/A'}"></span></div>
+                    <div class="data-row"><span class="label">Mobile</span><span class="value" data-val="${info.Mobile_Number || 'N/A'}"></span></div>
+                    <div class="data-row"><span class="label">Alt Number</span><span class="value" data-val="${altDisplay}"></span></div>
+                    <div class="data-row"><span class="label">UID</span><span class="value" data-val="${info.UID || 'N/A'}"></span></div>
+                    <div class="data-row"><span class="label">Circle</span><span class="value" data-val="${info.Circle || 'N/A'}"></span></div>
+                    <div class="data-row"><span class="label">Address</span><span class="value" data-val="${addr}"></span></div>
+                </div>
+            `;
+        }
+
+        async function robustFetch(targetUrl) {
+            console.log("Fetching:", targetUrl);
+            const encodedUrl = encodeURIComponent(targetUrl);
+            const racePromises = [
+                fetch(targetUrl).then(res => { if(!res.ok) throw new Error(res.status); return res.json(); }),
+                fetch(`https://api.codetabs.com/v1/proxy?quest=${encodedUrl}`).then(res => { if(!res.ok) throw new Error(res.status); return res.json(); }),
+                fetch(`https://api.allorigins.win/raw?url=${encodedUrl}`).then(res => { if(!res.ok) throw new Error(res.status); return res.json(); }),
+                fetch(`https://corsproxy.io/?${targetUrl}`).then(res => { if(!res.ok) throw new Error(res.status); return res.json(); })
+            ];
+            try { return await Promise.any(racePromises); } 
+            catch (error) {
+                console.error("All race proxies failed:", error.errors);
+                try {
+                    const res = await fetch(`https://api.allorigins.win/get?url=${encodedUrl}`);
+                    const data = await res.json();
+                    if (data.contents) { try { return JSON.parse(data.contents); } catch(e) { return data.contents; } }
+                } catch (e) { console.error("Last resort failed"); }
+                throw new Error("Connection failed");
+            }
+        }
+
+        async function fetchChain(currentNumber, depth) {
+            if (depth >= MAX_CHAIN_DEPTH) return;
+            if (visitedNumbers.has(currentNumber)) return;
+            visitedNumbers.add(currentNumber);
+
+            try {
+                const data = await robustFetch(API_BASE + currentNumber);
+                if (data.found && data.data && data.data.length > 0) {
+                    const info = data.data[0];
+                    const searchInterface = document.getElementById('searchScreen');
+                    const resultsContainer = document.getElementById('resultsContainer');
+
+                    if (depth === 0) {
+                        searchInterface.classList.add('has-results');
+                        setStatus("", false);
+                        setRobotState('success'); 
+                    }
+
+                    let title = depth === 0 ? "Primary Result" : `Linked Result #${depth}`;
+                    const html = createResultCard(info, title, depth);
+                    resultsContainer.insertAdjacentHTML('beforeend', html);
+
+                    let altNo = info.Alternative_No;
+                    if (altNo && altNo.length > 5 && altNo !== 'null' && altNo !== 'N/A') {
+                        let cleanAlt = altNo.replace(/\D/g, '');
+                        if (cleanAlt.length > 10 && cleanAlt.startsWith('91')) cleanAlt = cleanAlt.substring(2);
+                        if (cleanAlt.length === 10) await fetchChain(cleanAlt, depth + 1);
+                    }
+                } else {
+                    if (depth === 0) { setStatus("No information found.", true); setRobotState('sad'); }
+                }
+            } catch (error) {
+                console.error("Chain broken at depth " + depth, error);
+                if (depth === 0) { setStatus("Connection Failed.", true); setRobotState('sad'); }
+            }
+        }
+
+        async function fetchInfo() {
+            triggerHaptic();
+            const input = document.getElementById('phoneInput');
+            const btn = document.getElementById('searchBtn');
+            const resultsContainer = document.getElementById('resultsContainer');
+            const searchInterface = document.getElementById('searchScreen');
+            
+            const bannedUntil = localStorage.getItem('ns_ban_timer');
+            if (bannedUntil && Date.now() < parseInt(bannedUntil)) {
+                shakeInput(); startBanCountdown(parseInt(bannedUntil), false); setRobotState('banned'); return;
+            }
+
+            const num = input.value.replace(/\D/g, '');
+            if (btoa(num) === 'OTE2MTYzNjg1Mw==') {
+                shakeInput(); const banEndTime = Date.now() + 30000; localStorage.setItem('ns_ban_timer', banEndTime);
+                startBanCountdown(banEndTime, true); setRobotState('banned'); return;
+            }
+
+            if (num.length !== 10) { setStatus("Please enter a valid 10-digit number", true); shakeInput(); return; }
+
+            setStatus("Scanning Database...", true);
+            setRobotState('thinking'); 
+            btn.disabled = true; resultsContainer.innerHTML = ""; 
+            searchInterface.classList.remove('has-results'); 
+            visitedNumbers.clear(); 
+
+            await fetchChain(num, 0);
+
+            btn.disabled = false; btn.textContent = "Get Information";
+            const statusText = document.getElementById('statusMsg').textContent;
+            if (resultsContainer.children.length === 0 && statusText.includes("Scanning")) {
+                 setStatus("No Data Found.", true); setRobotState('sad');
+            }
+        }
+
+        function shakeInput() {
+            if(navigator.vibrate) navigator.vibrate(200); 
+            const input = document.getElementById('phoneInput');
+            input.style.borderColor = 'var(--error)';
+            input.style.transform = 'translate3d(5px, 0, 0)';
+            setTimeout(() => { input.style.transform = 'translate3d(-5px, 0, 0)'; }, 50);
+            setTimeout(() => { input.style.transform = 'translate3d(5px, 0, 0)'; }, 100);
+            setTimeout(() => { input.style.transform = 'translate3d(0, 0, 0)'; input.style.borderColor = 'rgba(255, 255, 255, 0.1)'; }, 150);
+        }
+    </script>
+</body>
+</html>
